@@ -22,7 +22,14 @@ Start the server:
 - Technical API page: http://127.0.0.1:8000/docs
 - Health check: http://127.0.0.1:8000/health
 
-For hosting, use `--host 0.0.0.0 --port $PORT` as the start command.
+## Hosting
+
+`render.yaml` describes a free Render web service: it installs `requirements.txt`, starts
+`uvicorn app.main:app --host 0.0.0.0 --port $PORT`, and uses `/health` as the health check.
+In Render, choose **New → Blueprint** and pick this repository.
+
+Render's free plan sleeps after about 15 minutes without traffic, and the first request after that
+can take up to a minute. Because data lives in memory, the shop resets to its 12 sample products after a sleep or restart.
 
 ## Check it
 
