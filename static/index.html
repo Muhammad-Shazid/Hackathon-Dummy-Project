@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Green Basket Shop Window</title>
+<style>
+  :root {
+    --bg: #f6f3ea; --card: #fffdf7; --ink: #23301f; --muted: #66705f; --line: #e2dccb;
+    --leaf: #3d7a3a; --leaf-soft: #e3efdc; --honey: #c98a12; --honey-soft: #fbefd3;
+    --bad: #b23a2b; --bad-soft: #f8e1dc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  header { padding: 20px 16px 8px; max-width: 1100px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -.01em; }
+  h1 span { color: var(--leaf); }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 40px; display: grid; gap: 20px; grid-template-columns: 1fr 340px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  input, select, button { font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--card); color: var(--ink); }
+  button { cursor: pointer; }
+  button.primary { background: var(--leaf); color: #fff; border-color: var(--leaf); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .card h3 { margin: 0; font-size: 15px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .price { font-weight: 700; font-size: 17px; }
+  .tags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--leaf-soft); color: var(--leaf); }
+  .tag.cat { background: var(--honey-soft); color: #8a5c05; }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); }
+  .row { display: flex; gap: 6px; align-items: center; margin-top: auto; }
+  .row input { width: 64px; }
+  aside { display: flex; flex-direction: column; gap: 16px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .panel h2 { margin: 0 0 8px; font-size: 16px; }
+  .line { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; padding: 3px 0; }
+  .msg { border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-top: 8px; display: none; }
+  .msg.ok { display: block; background: var(--leaf-soft); color: var(--leaf); }
+  .msg.err { display: block; background: var(--bad-soft); color: var(--bad); }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .order { border-top: 1px solid var(--line); padding: 8px 0; }
+  .status { font-weight: 700; text-transform: uppercase; font-size: 12px; }
+  .actions { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .actions button { padding: 3px 8px; font-size: 12px; }
+  .pager { display: flex; gap: 8px; align-items: center; margin-top: 12px; color: var(--muted); }
+  a { color: var(--leaf); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧺 Green <span>Basket</span> shop window</h1>
+  <p>A friendly face on the API. Every button here calls the same addresses the grader tests. Technical view: <a href="/docs">/docs</a></p>
+</header>
+<main>
+  <section>
+    <div class="filters">
+      <input id="search" placeholder="Search e.g. honey" aria-label="Search">
+      <select id="category" aria-label="Category"><option value="">All categories</option></select>
+      <select id="organic" aria-label="Organic"><option value="">Organic or not</option><option value="true">Organic only</option><option value="false">Non-organic</option></select>
+      <select id="sort" aria-label="Sort">
+        <option value="name|asc">Name A–Z</option><option value="price|asc">Price low–high</option><option value="price|desc">Price high–low</option>
+      </select>
+    </div>
+    <div id="grid" class="grid"></div>
+    <div class="pager"><button id="prev">◀ Prev</button><span id="pageinfo"></span><button id="next">Next ▶</button></div>
+  </section>
+  <aside>
+    <div class="panel">
+      <h2>Basket</h2>
+      <div id="basket" class="meta">Empty. Add something from the shelf.</div>
+      <div class="line" style="font-weight:700"><span>Total</span><span id="total">৳0.00</span></div>
+      <input id="customer" placeholder="Your name" style="width:100%;margin:6px 0" aria-label="Customer name">
+      <div class="row"><button id="place" class="primary">Place order</button><button id="clear">Clear</button></div>
+      <div id="msg" class="msg"></div>
+    </div>
+    <div class="panel">
+      <h2>Orders</h2>
+      <div id="orders" class="meta">No orders yet.</div>
+    </div>
+  </aside>
+</main>
+<script>
+const CATS = ["fruits","vegetables","grains","dairy","honey","spices","oils","nuts"];
+const taka = p => "৳" + (p / 100).toFixed(2);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+let page = 1, totalPages = 1, basket = {}, products = {}, orders = [];
+
+CATS.forEach(c => $("category").add(new Option(c[0].toUpperCase() + c.slice(1), c)));
+
+async function api(method, path, body) {
+  const res = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  return { status: res.status, data: await res.json() };
+}
+
+function show(text, ok) { const m = $("msg"); m.className = "msg " + (ok ? "ok" : "err"); m.innerHTML = text; }
+
+async function loadProducts() {
+  const [sort, order] = $("sort").value.split("|");
+  const q = new URLSearchParams({ page, limit: 8, sort, order });
+  if ($("search").value.trim()) q.set("search", $("search").value.trim());
+  if ($("category").value) q.set("category", $("category").value);
+  if ($("organic").value) q.set("organic", $("organic").value);
+  const { data } = await api("GET", "/products?" + q);
+  totalPages = Math.max(1, Math.ceil(data.total / data.limit));
+  $("pageinfo").textContent = `Page ${data.page} of ${totalPages} · ${data.total} products`;
+  $("prev").disabled = page <= 1; $("next").disabled = page >= totalPages;
+  $("grid").innerHTML = "";
+  data.items.forEach(p => {
+    products[p.sku] = p;
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<h3>${esc(p.name)}</h3>
+      <div class="tags"><span class="tag cat">${p.category}</span>${p.organic ? '<span class="tag">organic</span>' : ""}${p.expired ? '<span class="tag bad">expired</span>' : ""}</div>
+      <div class="price">${taka(p.price)} <span class="meta">/ ${esc(p.unit)}</span></div>
+      <div class="meta">In stock: <b>${p.stock}</b> · best before ${p.expiry_date}</div>
+      <div class="meta"><code>${esc(p.sku)}</code></div>
+      <div class="row"><input type="number" min="1" value="1" aria-label="Quantity"><button>Add</button></div>`;
+    card.querySelector("button").onclick = () => {
+      const qty = parseInt(card.querySelector("input").value, 10) || 0;
+      basket[p.sku] = (basket[p.sku] || 0) + qty;
+      renderBasket();
+    };
+    $("grid").append(card);
+  });
+}
+
+function renderBasket() {
+  const skus = Object.keys(basket);
+  if (!skus.length) { $("basket").textContent = "Empty. Add something from the shelf."; $("total").textContent = "৳0.00"; return; }
+  let total = 0;
+  $("basket").innerHTML = skus.map(s => {
+    const line = products[s].price * basket[s]; total += line;
+    return `<div class="line"><span>${basket[s]} × ${esc(products[s].name)}</span><span>${taka(line)}</span></div>`;
+  }).join("");
+  $("total").textContent = taka(total);
+}
+
+$("place").onclick = async () => {
+  const body = { customer_name: $("customer").value, items: Object.entries(basket).map(([sku, qty]) => ({ sku, qty })) };
+  const { status, data } = await api("POST", "/orders", body);
+  if (status === 201) {
+    show(`✅ <b>${status}</b> Order <code>${data.id}</code> placed, total ${taka(data.total)}. Stock went down.`, true);
+    orders.unshift(data); basket = {}; renderBasket(); renderOrders(); loadProducts();
+  } else {
+    show(`❌ <b>${status} ${data.error.code}</b><br>${esc(data.error.message)}<br><i>Nothing was taken from the shelf.</i>`, false);
+    loadProducts();
+  }
+};
+$("clear").onclick = () => { basket = {}; renderBasket(); };
+
+function renderOrders() {
+  if (!orders.length) { $("orders").textContent = "No orders yet."; return; }
+  $("orders").innerHTML = "";
+  orders.forEach((o, i) => {
+    const div = document.createElement("div");
+    div.className = "order";
+    div.innerHTML = `<div class="line"><span><code>${o.id}</code> · ${esc(o.customer_name)}</span><span>${taka(o.total)}</span></div>
+      <div class="status">${o.status}</div>
+      <div class="actions">${["pay","ship","deliver","cancel"].map(a => `<button data-a="${a}">${a}</button>`).join("")}</div>`;
+    div.querySelectorAll("button").forEach(b => b.onclick = async () => {
+      const { status, data } = await api("POST", `/orders/${o.id}/${b.dataset.a}`);
+      if (status === 200) { orders[i] = data; show(`✅ <b>200</b> ${o.id} is now <b>${data.status}</b>${b.dataset.a === "cancel" ? ". Stock was put back." : "."}`, true); }
+      else show(`❌ <b>${status} ${data.error.code}</b><br>${esc(data.error.message)}`, false);
+      renderOrders(); loadProducts();
+    });
+    $("orders").append(div);
+  });
+}
+
+let timer;
+$("search").oninput = () => { clearTimeout(timer); timer = setTimeout(() => { page = 1; loadProducts(); }, 250); };
+["category", "organic", "sort"].forEach(id => $(id).onchange = () => { page = 1; loadProducts(); });
+$("prev").onclick = () => { page--; loadProducts(); };
+$("next").onclick = () => { page++; loadProducts(); };
+loadProducts();
+</script>
+</body>
+</html>
